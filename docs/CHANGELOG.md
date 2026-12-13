@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The project uses semant
 
 - Investigate standard-page pixelation after zoom beyond 100% (issue #9); screenshot evidence from Fox News. Native-resolution multipart output (#6), capture/time ceiling (#13), and footer contact email (#15) are pending, not implemented.
 
+## [1.3.1-test] — Embedded-frame footer fix (2026-12-12)
+
+### Fixed
+
+- Embedded-frame captures ended before the page footer when lazy-loaded images grew the page past the growth allowance (Jon's first muse.ai test on 1.3.0). The frame is now walked until its height is stable before capture; see 1.3.0 notes below.
+- The frame's own scrollbar strip is no longer exported beside full-width frame content.
+
 ## [1.3.0-test] — Embedded-frame capture (2026-12-12)
 
 ### Added
