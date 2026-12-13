@@ -34,7 +34,8 @@ When updating a previously installed development copy, remove or disable the old
 - Restoration of scroll position and temporary page styles after success or failure.
 - Persistent browser-popup progress that stays out of the downloaded PNG, with a transparent robot toolbar icon whose eyes pulse white and purple during capture.
 - Pastel-amber retry guidance for failures or prolonged inactivity.
-- No persistent website access and no `<all_urls>` permission.
+- Full capture of pages whose content scrolls inside one full-screen embedded frame (for example muse.ai share links), after a one-time per-site approval.
+- No persistent website access granted at install and no required `<all_urls>` permission.
 
 ## Install a local development copy
 
@@ -116,8 +117,9 @@ PageSweep is proprietary beta software, not open source. It may be downloaded, i
 - `offscreen`: Provides an invisible extension document with the image and canvas APIs needed to stitch captured frames. A Manifest V3 service worker does not provide those DOM APIs. The document exists only during stitching.
 - `downloads`: Saves the finished PNG automatically. Chrome provides no narrower permission for initiating a download.
 - `storage`: Keeps the successful-capture count and feedback-prompt preference locally in Chrome. This information is not transmitted by PageSweep.
+- Optional host access (`http://*/*`, `https://*/*`): Not granted at install. Used only when a page's content scrolls inside a full-screen frame from another website; PageSweep then asks, from a popup click, for that one site. Remove a site any time under the extension's **Site access** details.
 
-The extension does not request persistent host access. `activeTab` grants temporary access only after the user clicks the toolbar icon.
+The extension does not request persistent host access at install. `activeTab` grants temporary access only after the user clicks the toolbar icon. Embedded-frame access is granted per site only when you approve it.
 
 ## Supported pages
 

@@ -8,6 +8,26 @@ All notable changes to this project are documented here. The project uses semant
 
 - Investigate standard-page pixelation after zoom beyond 100% (issue #9); screenshot evidence from Fox News. Native-resolution multipart output (#6), capture/time ceiling (#13), and footer contact email (#15) are pending, not implemented.
 
+## [1.3.0-test] — Embedded-frame capture (2026-12-12)
+
+### Added
+
+- Capture pages whose content scrolls inside one full-viewport embedded frame, such as muse.ai share links. Previously the top page reported one screen of height and PageSweep exported only the first screen, silently missing the rest.
+- One-time, per-site access prompt in the popup when that frame comes from another website: **Allow & capture** asks Chrome for access to that site only; **Visible area only** keeps the previous behavior.
+- If Chrome's permission prompt closes the popup, the service worker continues the approved capture for that tab (two-minute window, exact site only).
+- Optional host permissions (`http://*/*`, `https://*/*`). Nothing is granted at install; Chrome grants a single site only after the user clicks **Allow & capture** and approves Chrome's prompt.
+- Tests: `tests/embedded-frame.test.cjs` (detection, unchanged standard paths, frame lookup, document/panel mapping, stitch coverage) and `tests/frame-permission-popup.test.cjs` (allow, decline, visible-area-only).
+
+### Changed
+
+- A read-only preflight runs before each capture. Scrollable pages exit it on the first measurement and keep the established document and nested-panel paths unchanged. `capture.js` and `stitch.js` are unchanged; the frame capture reuses the existing nested-panel stitching contract.
+
+### Validation and limitations
+
+- Detection verified live on the reported muse.ai page (one cross-origin frame, 1,066 x 1,263 at top 60) and confirmed to leave a long Wikipedia article on the standard path. **No end-to-end Chrome capture of the frame has been run yet; hold release until it passes.**
+- Collapsed sections inside the frame are captured as shown; PageSweep does not expand them.
+- Pre-existing harness failures on `main` are unchanged: `dynamic-stabilization` (fixture lacks `scrollSurface`) and `welcome-license` (license text assertion).
+
 ## [1.2.25] — Adaptive history reliability and license viewer (2026-10-12)
 
 ### Changed

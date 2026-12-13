@@ -36,9 +36,40 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type === "start-popup-capture") {
     chrome.tabs.query({ active: true, currentWindow: true })
-      .then(([tab]) => {
+      .then(async ([tab]) => {
         if (!tab) throw new Error("PageSweep could not identify the active tab.");
-        runCapture(tab);
+        // Embedded-frame preflight. It only changes the capture path when the
+        // top page cannot scroll and one embedded frame owns the viewport.
+        // Any probe failure keeps the established capture path.
+        const embeddedFrame = message.skipEmbeddedFrame || activeCapture
+          ? null
+          : await detectEmbeddedFrame(tab);
+        if (embeddedFrame && !embeddedFrame.sameOrigin) {
+          const granted = await chrome.permissions.contains({
+            origins: [embeddedFrame.permissionPattern],
+          }).catch(() => false);
+          if (!granted) {
+            // Chrome only shows a permission prompt from a user click, so the
+            // popup asks; the background never requests access on its own.
+            // Chrome's prompt can close the popup before it restarts capture,
+            // so remember this tab briefly and continue from onAdded.
+            pendingFramePermission = {
+              tabId: tab.id,
+              permissionPattern: embeddedFrame.permissionPattern,
+              expiresAt: Date.now() + 120000,
+            };
+            sendResponse({
+              ok: true,
+              needsFramePermission: {
+                origin: embeddedFrame.origin,
+                host: new URL(embeddedFrame.origin).host,
+                permissionPattern: embeddedFrame.permissionPattern,
+              },
+            });
+            return;
+          }
+        }
+        runCapture(tab, embeddedFrame);
         sendResponse({ ok: true });
       })
       .catch((error) => sendResponse({ ok: false, error: error.message }));
@@ -83,7 +114,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true;
 });
 
-async function runCapture(tab) {
+async function runCapture(tab, embeddedFrame = null) {
   const captureStartedAt = performance.now();
   console.log("PageSweep triggered", {
     tabId: tab.id,
@@ -118,8 +149,20 @@ async function runCapture(tab) {
     };
     await startToolbarProgress(tab.id);
 
+    const injectionTarget = { tabId: tab.id };
+    if (embeddedFrame) {
+      activeCapture.stage = "embedded frame lookup";
+      injectionTarget.frameIds = [await findEmbeddedFrameId(tab.id, embeddedFrame)];
+      activeCapture.stage = "page capture";
+      console.log("PageSweep is capturing an embedded frame", {
+        origin: embeddedFrame.origin,
+        contentRect: embeddedFrame.contentRect,
+        frameId: injectionTarget.frameIds[0],
+      });
+    }
+
     const [injectionResult] = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
+      target: injectionTarget,
       files: ["src/capture.js"],
     });
 
@@ -137,7 +180,10 @@ async function runCapture(tab) {
         `The page capture script failed: ${formatUnknownValue(injectionResult.error)}`,
       );
     }
-    const returnedCaptureDetails = injectionResult?.result || activeCapture.captureDetails;
+    const frameCaptureDetails = injectionResult?.result || activeCapture.captureDetails;
+    const returnedCaptureDetails = embeddedFrame && frameCaptureDetails
+      ? mapEmbeddedFrameCaptureDetails(frameCaptureDetails, embeddedFrame)
+      : frameCaptureDetails;
     if (!returnedCaptureDetails) {
       throw new Error(
         `The page capture script did not deliver completion details after capturing ${capturedFrames.length} frame${capturedFrames.length === 1 ? "" : "s"}.`,
@@ -256,6 +302,269 @@ async function runCapture(tab) {
     activeCapture = null;
   }
 }
+
+// --- Embedded-frame capture -------------------------------------------------
+// Some share pages (for example muse.ai) are a one-screen wrapper whose real
+// content scrolls inside a full-viewport iframe from another origin. The top
+// document reports one viewport of height, so the ordinary path captures one
+// screen. When, and only when, the top page cannot scroll, has no prominent
+// scrolling panel and one iframe owns most of the viewport, PageSweep runs its
+// unchanged capture script inside that frame and maps the frame onto the tab
+// as a nested panel, which the stitcher already supports.
+
+const EMBEDDED_FRAME_MINIMUM_VIEWPORT_SHARE = 0.5;
+let pendingFramePermission = null;
+
+// Continues a capture the user approved even if Chrome's prompt closed the
+// popup. Only the exact pattern requested for the waiting tab qualifies, and
+// runCapture's activeCapture guard prevents a second concurrent capture when
+// the popup also survives and restarts it.
+chrome.permissions?.onAdded?.addListener(async (permissions) => {
+  const pending = pendingFramePermission;
+  if (!pending || Date.now() > pending.expiresAt) return;
+  if (!(permissions.origins || []).includes(pending.permissionPattern)) return;
+  pendingFramePermission = null;
+  try {
+    const tab = await chrome.tabs.get(pending.tabId);
+    const embeddedFrame = await detectEmbeddedFrame(tab);
+    if (embeddedFrame?.permissionPattern === pending.permissionPattern && !activeCapture) {
+      runCapture(tab, embeddedFrame);
+    }
+  } catch (error) {
+    console.warn("PageSweep could not continue the approved embedded-frame capture.", error);
+  }
+});
+
+async function detectEmbeddedFrame(tab) {
+  try {
+    const [probe] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: probeEmbeddedFrameCandidates,
+    });
+    return selectDominantEmbeddedFrame(probe?.result);
+  } catch (error) {
+    console.warn("PageSweep embedded-frame preflight was unavailable; using the standard capture path.", error);
+    return null;
+  }
+}
+
+// Runs in the top-level page. Must stay self-contained (no outer references).
+function probeEmbeddedFrameCandidates() {
+  const root = document.documentElement;
+  const body = document.body;
+  const documentHeight = Math.max(
+    root.scrollHeight, root.offsetHeight, root.clientHeight,
+    body?.scrollHeight ?? 0, body?.offsetHeight ?? 0, body?.clientHeight ?? 0,
+  );
+  const measurement = {
+    pageOrigin: location.origin,
+    innerWidth: window.innerWidth,
+    innerHeight: window.innerHeight,
+    clientWidth: root.clientWidth,
+    documentHeight,
+    documentScrollable: documentHeight > window.innerHeight + 100,
+    hasScrollablePanel: false,
+    frames: [],
+  };
+  // Ordinary scrollable pages leave immediately: their path is unchanged.
+  if (measurement.documentScrollable) return measurement;
+
+  // Same bounded point sampling as capture.js's panel detection.
+  const viewportArea = window.innerWidth * window.innerHeight;
+  for (const x of [0.25, 0.5, 0.75]) {
+    for (const y of [0.2, 0.45, 0.7, 0.9]) {
+      let node = document.elementFromPoint(window.innerWidth * x, window.innerHeight * y);
+      while (node && node !== body && node !== root) {
+        if (node.scrollHeight > node.clientHeight + 120
+          && node.clientHeight > 160
+          && /^(auto|scroll|overlay)$/.test(getComputedStyle(node).overflowY)) {
+          const r = node.getBoundingClientRect();
+          const w = Math.max(0, Math.min(window.innerWidth, r.right) - Math.max(0, r.left));
+          const h = Math.max(0, Math.min(window.innerHeight, r.bottom) - Math.max(0, r.top));
+          if (w * h > viewportArea * 0.15) measurement.hasScrollablePanel = true;
+        }
+        node = node.parentElement;
+      }
+    }
+  }
+  if (measurement.hasScrollablePanel) return measurement;
+
+  for (const frame of document.querySelectorAll("iframe, frame")) {
+    const rect = frame.getBoundingClientRect();
+    const style = getComputedStyle(frame);
+    if (style.display === "none" || style.visibility === "hidden") continue;
+    let origin = null;
+    let sameOrigin = false;
+    try {
+      sameOrigin = Boolean(frame.contentDocument);
+    } catch {
+      sameOrigin = false;
+    }
+    try {
+      const source = frame.getAttribute("src");
+      origin = !source || /^(about:|javascript:)/i.test(source)
+        ? (sameOrigin ? location.origin : null)
+        : new URL(source, location.href).origin;
+    } catch {
+      origin = null;
+    }
+    measurement.frames.push({
+      origin,
+      sameOrigin,
+      left: rect.left,
+      top: rect.top,
+      right: rect.right,
+      bottom: rect.bottom,
+      clientLeft: frame.clientLeft,
+      clientTop: frame.clientTop,
+      clientWidth: frame.clientWidth,
+      clientHeight: frame.clientHeight,
+    });
+  }
+  return measurement;
+}
+
+function selectDominantEmbeddedFrame(measurement) {
+  if (!measurement || measurement.documentScrollable || measurement.hasScrollablePanel) {
+    return null;
+  }
+  const viewportWidth = measurement.innerWidth;
+  const viewportHeight = measurement.innerHeight;
+  const viewportArea = viewportWidth * viewportHeight;
+  if (!(viewportArea > 0)) return null;
+
+  const candidates = (measurement.frames || [])
+    .map((frame) => {
+      const width = Math.max(0, Math.min(viewportWidth, frame.right) - Math.max(0, frame.left));
+      const height = Math.max(0, Math.min(viewportHeight, frame.bottom) - Math.max(0, frame.top));
+      return { ...frame, visibleArea: width * height };
+    })
+    .filter((frame) => (
+      /^https?:\/\//.test(frame.origin || "")
+      && frame.visibleArea >= viewportArea * EMBEDDED_FRAME_MINIMUM_VIEWPORT_SHARE
+      // The whole frame must be on screen; the stitcher crops one fixed region.
+      && frame.left >= -1 && frame.top >= -1
+      && frame.right <= viewportWidth + 1 && frame.bottom <= viewportHeight + 1
+      && frame.clientHeight > 160 && frame.clientWidth > 160
+    ))
+    .sort((a, b) => b.visibleArea - a.visibleArea);
+
+  if (!candidates.length) return null;
+  // Two similar-sized frames are ambiguous; keep the standard path.
+  if (candidates[1] && candidates[1].visibleArea > candidates[0].visibleArea * 0.85) {
+    return null;
+  }
+
+  const frame = candidates[0];
+  return {
+    origin: frame.origin,
+    permissionPattern: `${frame.origin}/*`,
+    sameOrigin: frame.sameOrigin === true || frame.origin === measurement.pageOrigin,
+    contentRect: {
+      left: Math.round(frame.left + (frame.clientLeft || 0)),
+      top: Math.round(frame.top + (frame.clientTop || 0)),
+      width: frame.clientWidth,
+      height: frame.clientHeight,
+    },
+    topViewport: {
+      innerWidth: viewportWidth,
+      innerHeight: viewportHeight,
+      clientWidth: measurement.clientWidth || viewportWidth,
+    },
+  };
+}
+
+async function findEmbeddedFrameId(tabId, embeddedFrame) {
+  const results = await chrome.scripting.executeScript({
+    target: { tabId, allFrames: true },
+    func: () => ({
+      origin: location.origin,
+      innerWidth: window.innerWidth,
+      innerHeight: window.innerHeight,
+      isTop: window === window.top,
+    }),
+  });
+  return matchEmbeddedFrameTarget(results, embeddedFrame);
+}
+
+function matchEmbeddedFrameTarget(results, embeddedFrame) {
+  const rect = embeddedFrame.contentRect;
+  const matches = (results || []).filter(({ result }) => (
+    result
+    && !result.isTop
+    && result.origin === embeddedFrame.origin
+    && Math.abs(result.innerWidth - rect.width) <= 2
+    && Math.abs(result.innerHeight - rect.height) <= 2
+  ));
+  if (matches.length === 0) {
+    throw new Error(
+      `PageSweep could not reach the embedded content from ${embeddedFrame.origin}. `
+      + "Reload the page and try again, or choose Visible area only.",
+    );
+  }
+  if (matches.length > 1) {
+    throw new Error("PageSweep found more than one matching embedded frame and stopped rather than guess.");
+  }
+  return matches[0].frameId;
+}
+
+// Converts capture details measured inside the frame into tab coordinates.
+// The result uses the existing nested-panel contract: panelRect is the
+// on-screen region that scrolls, captureStep is its height, and
+// documentHeight is the scrolling content plus the surrounding page chrome.
+function mapEmbeddedFrameCaptureDetails(inner, embeddedFrame) {
+  const frame = embeddedFrame.contentRect;
+  const top = embeddedFrame.topViewport;
+  const innerPanel = inner.panelRect || null;
+  const captureStep = inner.captureStep || inner.viewportHeight;
+  const scrollContentHeight = innerPanel
+    ? inner.documentHeight - (inner.viewportHeight - captureStep)
+    : inner.documentHeight;
+  const panelRect = innerPanel
+    ? {
+        left: frame.left + innerPanel.left,
+        top: frame.top + innerPanel.top,
+        width: innerPanel.width,
+        height: innerPanel.height,
+      }
+    : {
+        left: frame.left,
+        top: frame.top,
+        // Exclude the frame's own classic scrollbar, matching document captures.
+        width: Math.min(frame.width, inner.viewportContentWidth || frame.width),
+        height: captureStep,
+      };
+
+  if (
+    panelRect.left < 0 || panelRect.top < 0
+    || panelRect.left + panelRect.width > top.innerWidth + 1
+    || panelRect.top + panelRect.height > top.innerHeight + 1
+  ) {
+    throw new Error("The embedded frame moved outside the visible tab during capture.");
+  }
+
+  const contentWidth = top.clientWidth || top.innerWidth;
+  return {
+    ...inner,
+    scrollSurface: `embedded-frame/${inner.scrollSurface || "document"}`,
+    embeddedFrame: {
+      origin: embeddedFrame.origin,
+      contentRect: frame,
+      innerScrollSurface: inner.scrollSurface || "document",
+      innerViewportWidth: inner.viewportWidth,
+      innerViewportHeight: inner.viewportHeight,
+      innerDocumentHeight: inner.documentHeight,
+    },
+    panelRect,
+    captureStep,
+    viewportWidth: top.innerWidth,
+    viewportHeight: top.innerHeight,
+    viewportContentWidth: contentWidth,
+    documentWidth: contentWidth,
+    documentHeight: scrollContentHeight + top.innerHeight - captureStep,
+  };
+}
+// --- End embedded-frame capture ---------------------------------------------
 
 async function recordSuccessfulCaptureAndMaybePrompt(tabId) {
   try {

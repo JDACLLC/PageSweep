@@ -2,6 +2,8 @@
 
 ## In Progress
 
+- **1.3.0-test embedded-frame capture (triage #30):** Live-test on the muse.ai Notion-to-Web share link, then regression-test Fox News, Base44 and ChatGPT before merging `feature/embedded-frame-capture`.
+
 - **Current supported version:** PageSweep v1.2.25, released 2026-10-12. No active code change approved; preserve this tested baseline.
 
 

@@ -31,6 +31,7 @@
 | 27 | P1 | In Progress | Keep the mascot and booster plume physically synchronized during hover and completion animation. |
 | 28 | P1 | In Progress | Restore automatic success-popup dismissal and investigate reported slower capture using elapsed-time diagnostics. |
 | 29 | P0 | In Progress | Prevent incomplete scrolling from producing missing top content or gaps when capture begins at the bottom; surface capture failures in the popup. |
+| 30 | P1 | In Progress | Capture pages whose content scrolls inside one full-viewport embedded frame (muse.ai share links). Reported 2026-12-12 by Jon: bottom half missing. 1.3.0-test on branch `feature/embedded-frame-capture`; live Chrome capture pending. |
 
 ## IP-12 current follow-up priorities — 2026-10-12
 
