@@ -2,9 +2,9 @@
 
 ## In Progress
 
-- **1.3.0-test embedded-frame capture (triage #30):** Live-test on the muse.ai Notion-to-Web share link, then regression-test Fox News, Base44 and ChatGPT before merging `feature/embedded-frame-capture`.
+- **1.3.1 regression pass:** Rerun Fox News, Base44 and ChatGPT captures on 1.3.1 and confirm no permission prompt appears on ordinary pages.
 
-- **Current supported version:** PageSweep v1.2.25, released 2026-10-12. No active code change approved; preserve this tested baseline.
+- **Current supported version:** PageSweep v1.3.1, released 2026-12-12 (embedded-frame capture). Previous baseline: v1.2.25.
 
 
 - Visually verify PageSweep 0.2.13 amber failure feedback and its 60-second inactivity fallback; background cancellation remains separate from popup feedback.
@@ -31,6 +31,8 @@
 - Nothing currently.
 
 ## Recently Done
+
+- Capture full content inside full-viewport embedded frames, including lazy-loaded share pages; Jon confirmed the muse.ai Notion-to-Web capture on 1.3.1 (2026-12-12).
 
 - Approve the white/purple toolbar-eye pulse in PageSweep 0.2.18; user visual review passed on 2026-09-16.
 
