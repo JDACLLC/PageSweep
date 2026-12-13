@@ -169,4 +169,4 @@ Capture the full console error and record:
 6. Select **Visible area only** on a fresh site and confirm the previous one-screen behavior.
 7. Regression: capture Fox News, a Base44 app and a ChatGPT conversation; confirm results match 1.2.25 and no prompt appears.
 
-**Result:** Not yet run. Do not record a pass until every step is completed.
+**Result:** Fixture harness passed 2026-12-12 (Chrome for Testing 158, Linux): embedded fixture 1265 x 6060 complete; ordinary page unchanged. Steps 1–7 on the real muse.ai link and desktop Chrome are not yet run. Do not record a pass until every step is completed.

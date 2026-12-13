@@ -96,6 +96,9 @@ assert.equal(documentPlan.at(-1).destinationY + documentPlan.at(-1).uniqueHeight
 // A classic scrollbar inside the frame is cropped out like a document capture.
 const withScrollbar = mapEmbeddedFrameCaptureDetails({ ...innerDocument, viewportContentWidth: 1051 }, selected);
 assert.equal(withScrollbar.panelRect.width, 1051);
+assert.equal(withScrollbar.documentWidth, 1051, 'the scrollbar strip is not exported');
+assert.equal(withScrollbar.viewportContentWidth, 1051);
+assert.equal(mappedDocument.documentWidth, 1066);
 
 // 5. Inner panel scrolling (a box inside the frame scrolls).
 const innerPanel = {

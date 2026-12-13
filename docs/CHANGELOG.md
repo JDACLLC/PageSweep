@@ -24,7 +24,9 @@ All notable changes to this project are documented here. The project uses semant
 
 ### Validation and limitations
 
-- Detection verified live on the reported muse.ai page (one cross-origin frame, 1,066 x 1,263 at top 60) and confirmed to leave a long Wikipedia article on the standard path. **No end-to-end Chrome capture of the frame has been run yet; hold release until it passes.**
+- Detection verified live on the reported muse.ai page (one cross-origin frame, 1,066 x 1,263 at top 60) and confirmed to leave a long Wikipedia article on the standard path.
+- End-to-end capture passed in Chrome for Testing 158 (Linux) with the unpacked extension on a muse-style fixture: a one-screen wrapper with a 60px header and a cross-origin frame holding 6,000px of numbered bands. 1.2.25 exported 1280 x 720 (first screen only); 1.3.0 exported 1265 x 6060 with all 20 bands in order, aligned seams, the header once, and the frame scrollbar excluded. A 25-section ordinary page exported 1265 x 8000 on the unchanged path. The harness granted host access in place of the toolbar click and Allow prompt.
+- **Still required before release:** the real muse.ai link and Fox News, Base44 and ChatGPT regressions in desktop Chrome on macOS.
 - Collapsed sections inside the frame are captured as shown; PageSweep does not expand them.
 - Pre-existing harness failures on `main` are unchanged: `dynamic-stabilization` (fixture lacks `scrollSurface`) and `welcome-license` (license text assertion).
 

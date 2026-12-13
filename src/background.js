@@ -543,7 +543,14 @@ function mapEmbeddedFrameCaptureDetails(inner, embeddedFrame) {
     throw new Error("The embedded frame moved outside the visible tab during capture.");
   }
 
-  const contentWidth = top.clientWidth || top.innerWidth;
+  const pageContentWidth = top.clientWidth || top.innerWidth;
+  // When a document-scrolling frame spans to the right edge, end the image at
+  // its content edge so the frame's own scrollbar strip is not exported,
+  // matching ordinary document captures.
+  const frameReachesRightEdge = frame.left + frame.width >= pageContentWidth - 1;
+  const contentWidth = !innerPanel && frameReachesRightEdge
+    ? Math.min(pageContentWidth, panelRect.left + panelRect.width)
+    : pageContentWidth;
   return {
     ...inner,
     scrollSurface: `embedded-frame/${inner.scrollSurface || "document"}`,
