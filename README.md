@@ -10,19 +10,19 @@ One toolbar click measures a finite page boundary, scrolls through the page, cap
 
 ## Official supported download
 
-**[Download PageSweep v1.2.25 (GitHub Release)](https://github.com/JDACLLC/PageSweep/releases/tag/v1.2.25)**
+**[Download PageSweep v1.3.1 (GitHub Release)](https://github.com/JDACLLC/PageSweep/releases/tag/v1.3.1)**
 
-PageSweep **v1.2.25 is the currently supported public download**. Do not install development branch ZIPs or older tags. The GitHub release provides the fixed-version **Source code (zip)** archive; unpack it before installing. This is a GitHub-distributed Chrome extension, not yet a Chrome Web Store listing.
+PageSweep **v1.3.1 is the currently supported public download**. Do not install development branch ZIPs or older tags. The GitHub release provides the fixed-version **Source code (zip)** archive; unpack it before installing. This is a GitHub-distributed Chrome extension, not yet a Chrome Web Store listing.
 
 ![Four-step visual guide for installing PageSweep from GitHub](docs/images/pagesweep-github-install.png)
 
-1. Open the [official v1.2.25 release](https://github.com/JDACLLC/PageSweep/releases/tag/v1.2.25) and under **Assets** select **Source code (zip)**.
+1. Open the [official v1.3.1 release](https://github.com/JDACLLC/PageSweep/releases/tag/v1.3.1) and under **Assets** select **Source code (zip)**.
 2. Extract the ZIP.
 3. Open `chrome://extensions` in Google Chrome and enable **Developer mode**.
 4. Click **Load unpacked** and choose the extracted project folder that contains `manifest.json`.
 5. Pin **PageSweep** to the toolbar.
 
-When updating a previously installed development copy, remove or disable the old version before loading v1.2.25. The extension should display **PageSweep**, version **1.2.25**.
+When updating a previously installed development copy, remove or disable the old version before loading v1.3.1. The extension should display **PageSweep**, version **1.3.1**.
 
 ## Features
 
@@ -158,7 +158,7 @@ Use [`docs/E2E_SMOKE_PROTOCOL.md`](docs/E2E_SMOKE_PROTOCOL.md) for the complete 
 
 ## Known limitations
 
-- Long captures (sometimes even around 16 screens on high-DPI displays) may be downscaled and become difficult or impossible to read when exported as one PNG. Native-resolution multipart output is planned but **not yet included** in v1.2.25. The extension logs source and output scale when this happens.
+- Long captures (sometimes even around 16 screens on high-DPI displays) may be downscaled and become difficult or impossible to read when exported as one PNG. Native-resolution multipart output is planned but **not yet included** in v1.3.1. The extension logs source and output scale when this happens.
 - Infinite or continuously growing feeds are limited by bounded discovery rules. The planned 300-screen hard capture cap is **not yet implemented**.
 - Content that takes longer than the bounded render timeout may not appear fully loaded.
 - Chrome-protected pages cannot be captured.
