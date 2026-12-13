@@ -153,6 +153,11 @@ async function runCapture(tab, embeddedFrame = null) {
     if (embeddedFrame) {
       activeCapture.stage = "embedded frame lookup";
       injectionTarget.frameIds = [await findEmbeddedFrameId(tab.id, embeddedFrame)];
+      // Same extension world as capture.js; read once and deleted by it.
+      await chrome.scripting.executeScript({
+        target: injectionTarget,
+        func: () => { window.__pageSweepCaptureOptions = { embeddedFrame: true }; },
+      });
       activeCapture.stage = "page capture";
       console.log("PageSweep is capturing an embedded frame", {
         origin: embeddedFrame.origin,

@@ -233,4 +233,4 @@ Request `<all_urls>` permanently (broad install warning); open the frame address
 
 ### Consequences
 
-Standard pages keep their tested paths and timings apart from one quick probe. Each new frame origin asks once. Frames that only partly fit on screen, multiple equal frames, and collapsed content inside the frame are not handled. End-to-end Chrome validation is required before release.
+Standard pages keep their tested paths and timings apart from one quick probe. Because share pages lazy-load images, frame captures pre-walk the content before fixing the boundary; ordinary pages still use the 20%/5,000px growth allowance and can still end early on heavy lazy pages (tracked in triage #13). Each new frame origin asks once. Frames that only partly fit on screen, multiple equal frames, and collapsed content inside the frame are not handled. End-to-end Chrome validation is required before release.

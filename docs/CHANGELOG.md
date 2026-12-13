@@ -14,6 +14,7 @@ All notable changes to this project are documented here. The project uses semant
 
 - Capture pages whose content scrolls inside one full-viewport embedded frame, such as muse.ai share links. Previously the top page reported one screen of height and PageSweep exported only the first screen, silently missing the rest.
 - One-time, per-site access prompt in the popup when that frame comes from another website: **Allow & capture** asks Chrome for access to that site only; **Visible area only** keeps the previous behavior.
+- Embedded-frame captures first walk the frame top to bottom until its height stops changing, so lazy-loaded images are in place before the capture boundary is fixed. Jon's first live muse.ai test (2026-12-12) captured the frame but ended before the page footer; a fixture that grows 6x while scrolling reproduced it (1265 x 6660 of 12060) and now captures completely. Bounded to 45 seconds and six passes; endless growth reports an incomplete capture instead of a truncated PNG. Ordinary pages do not take this step.
 - If Chrome's permission prompt closes the popup, the service worker continues the approved capture for that tab (two-minute window, exact site only).
 - Optional host permissions (`http://*/*`, `https://*/*`). Nothing is granted at install; Chrome grants a single site only after the user clicks **Allow & capture** and approves Chrome's prompt.
 - Tests: `tests/embedded-frame.test.cjs` (detection, unchanged standard paths, frame lookup, document/panel mapping, stitch coverage) and `tests/frame-permission-popup.test.cjs` (allow, decline, visible-area-only).
@@ -26,6 +27,7 @@ All notable changes to this project are documented here. The project uses semant
 
 - Detection verified live on the reported muse.ai page (one cross-origin frame, 1,066 x 1,263 at top 60) and confirmed to leave a long Wikipedia article on the standard path.
 - End-to-end capture passed in Chrome for Testing 158 (Linux) with the unpacked extension on a muse-style fixture: a one-screen wrapper with a 60px header and a cross-origin frame holding 6,000px of numbered bands. 1.2.25 exported 1280 x 720 (first screen only); 1.3.0 exported 1265 x 6060 with all 20 bands in order, aligned seams, the header once, and the frame scrollbar excluded. A 25-section ordinary page exported 1265 x 8000 on the unchanged path. The harness granted host access in place of the toolbar click and Allow prompt.
+- Lazy-growth fixture (20 bands expanding from 100px to 600px when scrolled into view): 1265 x 12060, all bands in order.
 - **Still required before release:** the real muse.ai link and Fox News, Base44 and ChatGPT regressions in desktop Chrome on macOS.
 - Collapsed sections inside the frame are captured as shown; PageSweep does not expand them.
 - Pre-existing harness failures on `main` are unchanged: `dynamic-stabilization` (fixture lacks `scrollSurface`) and `welcome-license` (license text assertion).
