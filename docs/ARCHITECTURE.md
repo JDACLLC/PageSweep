@@ -38,7 +38,7 @@ Declares Manifest V3, the toolbar action, service worker, and five narrowly scop
 - `downloads` to save the final PNG automatically.
 - `storage` to retain the successful-capture count and feedback-prompt preference locally.
 
-No persistent host permission or `<all_urls>` access is requested.
+No persistent host permission or `<all_urls>` access is requested. Version 1.3.0 declares `http://*/*` and `https://*/*` as **optional** host permissions only. Chrome grants none at install; PageSweep requests one embedded frame's exact origin from a popup click, and only when that frame owns the viewport.
 
 Normal `http`, `https`, and explicitly enabled local `file` pages are supported. Browser-controlled schemes remain blocked.
 
@@ -49,6 +49,12 @@ The manifest also registers `about.html` as the extension's options page. The ba
 Owns Chrome API calls and capture-session coordination. It prevents concurrent captures, rejects unsupported browser-controlled URLs, stores viewport frames in memory, receives explicit page-capture completion details with the injected-script result retained as a fallback, reads PNG dimensions, animates the toolbar action and displays terminal status badges, controls the offscreen stitch session, downloads the result, and logs failures by stage. After successful captures it updates a local counter and may display the beta feedback invitation. Its final cleanup clears frame memory, restores the toolbar action, removes the page overlay, and closes temporary documents even after an earlier operation fails.
 
 Toolbar frames are decoded once into ImageData through OffscreenCanvas, then applied sequentially to both default and captured-tab actions every 450 ms. The active sequence is white/purple; completion stops updates, waits for an outstanding update, and restores the white-eye idle glyph. Console diagnostics summarize applied frames and failures. No percentage badge is displayed.
+
+### Embedded-frame capture (1.3.0)
+
+Some share pages are a one-screen wrapper whose content scrolls inside a full-viewport iframe from another origin. Before each capture the service worker runs a read-only top-frame probe (`probeEmbeddedFrameCandidates`). The frame path is selected (`selectDominantEmbeddedFrame`) only when the top document cannot scroll, no prominent top-level scrolling panel exists, and one fully visible `http(s)` frame covers at least half the viewport with no similar-sized rival. Otherwise the standard path runs unchanged.
+
+For a cross-origin frame without granted access, the start request returns `needsFramePermission` and the popup offers **Allow & capture** or **Visible area only**. Because Chrome's prompt can close the popup, `permissions.onAdded` continues an approved capture for the waiting tab within two minutes. With access, the worker finds the frame's `frameId` by origin and viewport size (`matchEmbeddedFrameTarget`) and injects the unchanged `capture.js` into that frame only. Before capture.js runs, the worker sets a one-time `__pageSweepCaptureOptions.embeddedFrame` flag in that frame; for a document-scrolling frame capture.js then walks the content until its height is stable (`discoverFullDocumentLength`) and starts its normal growth budget from that height. `mapEmbeddedFrameCaptureDetails` converts the frame's results to tab coordinates as a nested panel (frame content rectangle, or an inner panel offset by it), so `stitch.js` draws the surrounding page once and the frame content in strips.
 
 ### `popup.html`, `popup.js`, and `popup.css`
 

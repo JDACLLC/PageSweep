@@ -58,6 +58,27 @@ PageSweep uses Chrome's configured download location—normally the **Downloads*
 > **Common issue:** An exceptionally tall screenshot looks less sharp when enlarged.  
 > **Solution:** Chrome limits the size of one export canvas. V1 preserves the complete page at the highest safe uniform resolution and logs a warning when it must reduce resolution.
 
+## Capture a page shown inside another page
+
+[Screenshot: PageSweep popup asking to allow access to embedded content, with Allow & capture and Visible area only buttons.]
+
+Some share links, such as muse.ai pages, show their content inside a box from another website. PageSweep can capture the whole thing, but Chrome needs your permission first.
+
+1. Select the **PageSweep** toolbar icon.
+2. If the popup says the content is embedded from another site, select **Allow & capture**.
+3. Approve Chrome's prompt. PageSweep then captures the full content and downloads one PNG.
+4. To capture only what is on screen instead, select **Visible area only**.
+
+> **Tip:** Chrome remembers your choice for that site, so you are asked only once per site.
+
+> **Tip:** Expand any collapsed sections before capturing. PageSweep captures the page as it looks.
+
+> **Common issue:** The popup says access was not granted.  
+> **Solution:** Select **Allow & capture** again and approve Chrome's prompt, or choose **Visible area only**.
+
+> **Common issue:** You want to remove a site's access later.  
+> **Solution:** Open `chrome://extensions`, select **Details** on PageSweep, and remove the site under **Site access**.
+
 ## Current limitations
 
 - Lazy-loaded content receives a bounded opportunity to render. Dynamic infinite feeds are captured only to the finite boundary established near the start, with limited growth for normal page expansion.

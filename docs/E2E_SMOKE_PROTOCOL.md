@@ -158,3 +158,15 @@ Capture the full console error and record:
 - Automated checks: JavaScript syntax, diff whitespace, scroll-position regression, and mocked toolbar sequence/stop/idle restoration passed during implementation. Mock checks do not establish Chrome rendering; the user retest supplies that evidence.
 - Still pending: amber failure/inactivity visual review, fainter track contrast, synchronized plume motion, popup dismissal and comparative capture timing.
 - If toolbar animation regresses, inspect **PageSweep toolbar animation summary** and toolbar warnings in service-worker DevTools. Successful API updates do not alone prove visible rendering.
+
+## Embedded-frame capture checks — 1.3.0-test
+
+1. Open the muse.ai Notion-to-Web share link and select **PageSweep**.
+2. Confirm the popup shows the embedded-content message with **Allow & capture** and **Visible area only**.
+3. Select **Allow & capture**, approve Chrome's prompt, and confirm one PNG downloads.
+4. Confirm the PNG includes the muse.ai header once, then the full frame content through the last section, with no gaps or repeats.
+5. Capture the same page again and confirm no prompt appears.
+6. Select **Visible area only** on a fresh site and confirm the previous one-screen behavior.
+7. Regression: capture Fox News, a Base44 app and a ChatGPT conversation; confirm results match 1.2.25 and no prompt appears.
+
+**Result:** Fixture harness passed 2026-12-12 (Chrome for Testing 158, Linux): embedded fixture 1265 x 6060 complete; ordinary page unchanged. Lazy-growth fixture 1265 x 12060 complete. First real muse.ai run (Jon, 2026-12-12, 1.3.0) captured the frame but ended before the footer. **Jon's retest on 1.3.1 passed** (complete capture, desktop Chrome, macOS). Steps 2, 5 and 6 (prompt behavior) and step 7 (Fox News, Base44, ChatGPT regressions) were not separately recorded and remain open.

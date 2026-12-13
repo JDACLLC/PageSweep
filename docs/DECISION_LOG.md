@@ -216,3 +216,21 @@ Retain the detailed helmet, use subtle eye brightness alone, or include a dark p
 ### Consequences
 
 The toolbar state is legible without a numeric badge and remains separate from the popup mascot. The unfinished track is reduced to 7% opacity; its explicit contrast review remains open. Stable main and v0.2.3 remain unchanged until release consolidation.
+
+## Capture full-viewport embedded frames as nested panels — 2026-12-12
+
+### Context
+
+A muse.ai share page exported only its first screen. The top document never scrolls; its content scrolls inside a cross-origin iframe. `activeTab` covers only the tab's own origin, so PageSweep could neither measure nor scroll the frame and reported one screen as the whole page.
+
+### Decision
+
+Add a narrow, read-only preflight. Only when the top page cannot scroll, has no prominent scrolling panel, and one fully visible frame owns at least half the viewport, run the unchanged capture script inside that frame and map its results onto the existing nested-panel stitching contract. Request access to that frame's exact origin through optional host permissions, from an explicit popup click, with a **Visible area only** fallback.
+
+### Alternatives
+
+Request `<all_urls>` permanently (broad install warning); open the frame address in a new tab (blocked by some hosts and loses the surrounding page); enlarge the iframe until it stops scrolling (cross-origin content height is not observable); leave as a documented limitation.
+
+### Consequences
+
+Standard pages keep their tested paths and timings apart from one quick probe. Because share pages lazy-load images, frame captures pre-walk the content before fixing the boundary; ordinary pages still use the 20%/5,000px growth allowance and can still end early on heavy lazy pages (tracked in triage #13). Each new frame origin asks once. Frames that only partly fit on screen, multiple equal frames, and collapsed content inside the frame are not handled. End-to-end Chrome validation is required before release.

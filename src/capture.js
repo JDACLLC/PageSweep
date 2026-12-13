@@ -74,6 +74,11 @@
   let lastCapturedScrollY = null;
   let maximumCaptureCount = Math.ceil(maximumCaptureBoundary / captureStep) + 3;
   let historyDiscovery = { attempts: 0, growth: 0, elapsedMs: 0, settled: true };
+  // Options are set only by the service worker's embedded-frame path; every
+  // other capture sees an empty object and keeps its established behavior.
+  const captureOptions = window.__pageSweepCaptureOptions || {};
+  try { delete window.__pageSweepCaptureOptions; } catch { /* ignore */ }
+  let lengthDiscovery = null;
   let pageCaptureCompleted = false;
   let reachedCaptureBoundary = false;
   let boundaryAdjustedToReachableEnd = false;
@@ -102,6 +107,21 @@
       // The capture's growth budget begins AFTER history discovery, not before.
       maximumCaptureBoundary = discoveredHeight + Math.min(5000, discoveredHeight * 0.2);
       maximumCaptureCount = Math.ceil(maximumCaptureBoundary / captureStep) + 3;
+    } else if (captureOptions.embeddedFrame) {
+      // Embedded-frame captures only (set by the service worker for that
+      // frame). Share pages often lazy-load large images, so the height grows
+      // well past the ordinary growth allowance during capture. Walk the frame
+      // once to load its content, then start the normal growth budget from the
+      // fully loaded height. Ordinary pages never take this branch.
+      pageSweepPhase = "embedded content discovery";
+      lengthDiscovery = await discoverFullDocumentLength();
+      const discoveredHeight = captureHeight();
+      captureBoundaryHeight = discoveredHeight;
+      maximumObservedHeight = Math.max(maximumObservedHeight, discoveredHeight);
+      maximumCaptureBoundary = discoveredHeight + Math.min(5000, discoveredHeight * 0.2);
+      maximumCaptureCount = Math.ceil(maximumCaptureBoundary / captureStep) + 3;
+      moveCaptureSurface(0);
+      await waitForStylePaint();
     }
 
     pageSweepPhase = "frame capture";
@@ -330,6 +350,7 @@
     stabilizationTimeouts,
     dynamicallyRenderedFrames,
     historyDiscovery,
+    lengthDiscovery,
     panelRestoration,
     captureCount,
     fixedAndStickyElementsFound: repeatElements.length,
@@ -438,6 +459,58 @@
       + `heightGrowth=${previousHeight - initialHeight}px, extendedForHistoryGrowth=${meaningfulGrowthObserved}, maxStableProbes=${maximumStableProbes}, `
       + `quietForMs=${Math.round(performance.now() - lastChange)}, `
       + (reasons.join(", ") || "no identified change signals") + ".",
+    );
+  }
+
+  async function discoverFullDocumentLength() {
+    // Bounded walk from top to bottom, one viewport at a time, so lazy content
+    // anywhere in the document loads before the capture boundary is fixed.
+    // Repeats until a full pass ends with an unchanged height. A page that
+    // keeps growing is reported as incomplete, never silently truncated.
+    const started = performance.now();
+    const timeBudgetMs = 45000;
+    const maximumSteps = 600;
+    const maximumPasses = 6;
+    const initialHeight = getDocumentHeight();
+    const maximumHeight = initialHeight + Math.max(60000, initialHeight * 6);
+    let steps = 0;
+    let passes = 0;
+    let previousPassHeight = -1;
+    let height = initialHeight;
+    while (passes < maximumPasses && steps < maximumSteps
+      && performance.now() - started < timeBudgetMs) {
+      passes += 1;
+      let y = 0;
+      while (steps < maximumSteps && performance.now() - started < timeBudgetMs) {
+        steps += 1;
+        moveCaptureSurface(y);
+        await waitForStylePaint();
+        await delay(140);
+        height = getDocumentHeight();
+        if (height > maximumHeight) {
+          throw new Error("Incomplete capture: the embedded content kept growing beyond PageSweep's safety range.");
+        }
+        const bottom = Math.max(0, height - window.innerHeight);
+        if (y >= bottom) break;
+        y = Math.min(y + window.innerHeight, bottom);
+      }
+      // Let bottom-of-page loading finish, then compare complete passes.
+      await delay(450);
+      await decodeVisibleImages(300);
+      height = getDocumentHeight();
+      if (Math.abs(height - previousPassHeight) <= 1) {
+        return {
+          passes, steps, settled: true,
+          growth: height - initialHeight,
+          elapsedMs: Math.round(performance.now() - started),
+        };
+      }
+      previousPassHeight = height;
+    }
+    throw new Error(
+      "Incomplete capture: the embedded content did not finish loading within the discovery limit. "
+      + `Discovery diagnostics: passes=${passes}, steps=${steps}, growth=${height - initialHeight}px, `
+      + `elapsedMs=${Math.round(performance.now() - started)}.`,
     );
   }
 
